@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, Hourglass, Link2, Loader2, LogOut, User as UserIcon, X } from "lucide-react";
+import Link from "next/link";
+import { Calendar, Check, Copy, Hourglass, Link2, Loader2, LogOut, User as UserIcon, X } from "lucide-react";
 import { PartnerLinkResult, PartnerRequest } from "@/hooks/usePartnerLink";
 
 interface CoupleConnectPromptProps {
@@ -232,6 +233,9 @@ export const CoupleConnectPrompt: React.FC<CoupleConnectPromptProps> = ({
           </p>
         )}
 
+        <Link href="/schedule" prefetch={false} className="self-center flex items-center gap-1 text-xs font-semibold text-plan-strong hover:underline">
+          <Calendar size={14} aria-hidden /> 내 일정 열기
+        </Link>
         <button
           type="button"
           onClick={onLogout}

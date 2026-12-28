@@ -107,7 +107,7 @@ export const MapContainer: React.FC<MapContainerProps> = ({
     <>
       {/* Loading & Error Screen */}
       {(loading || mapError) && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-bg/95 backdrop-blur-sm px-6 text-center transition-opacity duration-500">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-bg/95 backdrop-blur-sm px-6 text-center transition-opacity duration-500">
           {mapError ? (
             <div className="max-w-md p-6 bg-warn-tint border border-warn/25 rounded-2xl shadow-[var(--shadow-card)] flex flex-col items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-warn/15 flex items-center justify-center text-warn">

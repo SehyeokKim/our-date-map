@@ -33,6 +33,7 @@ import { AppMode, DatePlan, PlannedSpot } from "@/types/planner";
 import { buildRouteLines, getRoutePathKey, segmentColor } from "@/lib/route";
 import { readSavedRoute, segmentPairKey } from "@/lib/transit";
 import { listPlanDays, resolveSpotDates } from "@/lib/planDates";
+import { useWidgetRefreshOnOpen } from "@/lib/schedule/widget-client";
 
 export default function Home() {
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -76,6 +77,7 @@ export default function Home() {
     updateProfile,
     refetchProfile,
   } = useAuth();
+  useWidgetRefreshOnOpen(user?.id);
 
   // 태그 기반 커플 연결 (요청 → 수락). 연결이 맺어지거나 끊기면 프로필을 다시 불러온다
   const {

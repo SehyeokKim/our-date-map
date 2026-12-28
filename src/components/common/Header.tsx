@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { Heart, Calendar, ChevronDown, MapPin, Sparkles, MessageSquare } from "lucide-react";
 import { AppMode } from "@/types/planner";
 import { User } from "@supabase/supabase-js";
@@ -75,14 +76,15 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <div ref={headerRef} className="absolute top-4 left-6 right-6 z-30 mx-auto max-w-md">
+      <div className="flex items-stretch gap-2">
       {/* Main Header Bar */}
       <header
         onClick={() => setIsOpen(!isOpen)}
-        className="cursor-pointer bg-surface/90 backdrop-blur-md border border-line/70 rounded-2xl shadow-[var(--shadow-card)] px-4 py-3 flex items-center justify-between transition-all duration-200 active:scale-[0.99]"
+        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-2xl border border-line/70 bg-surface/90 px-3 py-3 shadow-[var(--shadow-card)] backdrop-blur-md transition-all duration-200 active:scale-[0.99] sm:px-4"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <div
-            className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all duration-300 ${
+            className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center border transition-all duration-300 ${
               appMode === "memory"
                 ? "bg-memory-tint border-memory-line text-memory"
                 : "bg-plan-tint border-plan-line text-plan"
@@ -94,13 +96,13 @@ export const Header: React.FC<HeaderProps> = ({
               <Sparkles className="w-4 h-4" />
             )}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="font-display text-ink text-sm tracking-tight">
+              <h1 className="truncate font-display text-ink text-sm tracking-tight">
                 {appMode === "memory" ? "우리들의 데이트 지도" : "데이트 플래너"}
               </h1>
               <span
-                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                className={`hidden shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border sm:inline ${
                   appMode === "memory"
                     ? "bg-memory-tint text-memory border-memory-line"
                     : "bg-plan-tint text-plan border-plan-line"
@@ -109,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {appMode === "memory" ? "추억 기록" : "코스 플랜"}
               </span>
             </div>
-            <p className="text-[11px] text-ink-muted leading-tight">
+            <p className="truncate text-[11px] text-ink-muted leading-tight">
               {appMode === "memory"
                 ? "소중한 순간을 지도 위에 기록해요"
                 : "앞으로 다녀올 커플 데이트 코스를 계획해요"}
@@ -117,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {/* Web Push Notification Popcat Toggle (Double Click to Open Settings) */}
           {user && (
             <button
@@ -150,6 +152,12 @@ export const Header: React.FC<HeaderProps> = ({
           />
         </div>
       </header>
+      {user && (
+        <Link href="/schedule" prefetch={false} className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl border border-plan-line bg-surface px-3 text-xs font-semibold text-plan-strong shadow-[var(--shadow-card)] hover:bg-plan-tint">
+          <Calendar size={16} aria-hidden /> 일정
+        </Link>
+      )}
+      </div>
 
       {/* Interactive Dropdown Menu */}
       {isOpen && (

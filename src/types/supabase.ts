@@ -39,6 +39,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      schedule_events: {
+        Row: {
+          category: "personal" | "shared"
+          ends_at: string | null
+          id: string
+          owner_id: string
+          request_id: string
+          title: string
+          starts_at: string
+          time_zone: string
+          location: string | null
+          reminder_minutes_before: number | null
+          shared_with_partner: boolean
+        }
+        Insert: {
+          category?: "personal" | "shared"
+          ends_at?: string | null
+          id?: string
+          owner_id: string
+          request_id: string
+          title: string
+          starts_at: string
+          time_zone: string
+          location?: string | null
+          reminder_minutes_before?: number | null
+          shared_with_partner?: boolean
+        }
+        Update: {
+          category?: "personal" | "shared"
+          ends_at?: string | null
+          title?: string
+          starts_at?: string
+          time_zone?: string
+          location?: string | null
+          reminder_minutes_before?: number | null
+          shared_with_partner?: boolean
+        }
+        Relationships: []
+      }
       couples: {
         Row: {
           created_at: string
@@ -453,6 +492,9 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: undefined
       }
+      consume_schedule_ai_quota: { Args: never; Returns: boolean }
+      confirm_schedule_ai_draft: { Args: { p_draft_id: string }; Returns: Json }
+      prepare_schedule_ai_draft: { Args: { p_entries: Json }; Returns: string }
       disconnect_partner: { Args: never; Returns: undefined }
       generate_profile_tag: { Args: never; Returns: string }
       get_partner_requests: {
@@ -466,8 +508,13 @@ export type Database = {
           other_tag: string
         }[]
       }
+      get_schedule_widget_events: {
+        Args: { p_token: string; p_time_zone: string }
+        Returns: Json
+      }
       has_mutual_partner: { Args: { target: string }; Returns: boolean }
       is_me_or_partner: { Args: { target: string }; Returns: boolean }
+      replace_schedule_widget_token: { Args: { p_enabled: boolean }; Returns: string | null }
       respond_partner_request: {
         Args: { p_accept: boolean; p_request_id: string }
         Returns: undefined

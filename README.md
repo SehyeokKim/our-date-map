@@ -253,6 +253,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<Supabase anon key>
 NEXT_PUBLIC_KAKAO_MAP_KEY=<Kakao JavaScript 키>
 KAKAO_REST_API_KEY=<Kakao REST API 키>
 
+# AI 일정 등록 (서버 전용, 직접 등록에는 필요하지 않음)
+OPENAI_API_KEY=<OpenAI API 키>
+# OPENAI_SCHEDULE_MODEL=gpt-5.4-mini
+
 # Web Push VAPID (npx web-push generate-vapid-keys)
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<VAPID public key>
 VAPID_PRIVATE_KEY=<VAPID private key>
@@ -266,12 +270,22 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-### 3. 데이터베이스 (Supabase CLI)
+### 3. 데이터베이스 (Supabase CLI v3)
+
+연결된 Supabase 프로젝트에 적용할 파일은 `npx supabase db push --remote --dry-run`으로 미리 확인할 수 있습니다.
 
 ```bash
-npx supabase db push                                          # 마이그레이션 적용
-npx supabase gen types typescript --linked > src/types/supabase.ts   # 타입 생성
+npx supabase db push --remote                                       # 마이그레이션 적용
+npx supabase gen types --remote --lang=typescript > src/types/supabase.ts   # 타입 생성
 ```
+
+### 일정 개발
+
+- [로컬 일정 미리보기](http://localhost:3000/schedule/preview)에서 로그인 없이 달력과 직접 등록 UI를 볼 수 있습니다. 미리보기의 일정은 화면에만 저장됩니다.
+- 실제 일정 저장을 테스트하려면 개발용 Supabase에 `20261228230000_add_schedule_ai_drafts.sql`까지 적용하고, Kakao 로그인 후 상단의 **일정**을 여세요. Supabase 인증 Redirect URLs에 `http://localhost:3000/auth/callback`을 등록하세요.
+- 날짜를 눌러 직접 등록하거나, 날짜 칸을 길게 누른 뒤 드래그해 여러 날에 걸친 일정 한 건을 등록할 수 있습니다. 개인 일정은 각자의 일정이고, 공유 일정은 함께하는 일정입니다. 새 일정은 연결된 상대도 볼 수 있습니다.
+- 일정 메뉴의 **AI로 일정 등록**에서 메시지 하나로 최대 12개 일정을 확인할 수 있습니다. 확인 화면의 등록 버튼을 눌러야 달력에 저장됩니다.
+- iPhone에서 접속할 수 있는 HTTPS 주소로 앱을 열고 **일정 메뉴 → 온보딩 가이드**에서 Scriptable을 연결하세요. 위젯 갱신 버튼과 `RefreshCalendar` 단축어를 각각 확인하세요.
 
 ---
 
