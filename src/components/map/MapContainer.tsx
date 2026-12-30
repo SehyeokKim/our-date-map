@@ -2,7 +2,10 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Navigation, AlertCircle, Loader2, Menu, X, Heart, Trash2, MapPinPlus, User as UserIcon, Settings, Calendar } from "lucide-react";
+
+const schedulePath = "/schedule";
 
 interface MapContainerProps {
   mapContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -39,6 +42,7 @@ export const MapContainer: React.FC<MapContainerProps> = ({
   pushLoading = false,
   onOpenCustomPushModal,
 }) => {
+  const router = useRouter();
   const [isPopcatOpen, setIsPopcatOpen] = useState<boolean>(false);
   const [isCooldown, setIsCooldown] = useState<boolean>(false);
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
@@ -46,6 +50,10 @@ export const MapContainer: React.FC<MapContainerProps> = ({
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const clickTimerRef = useRef<NodeJS.Timeout | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (canOpenSchedule && !loading) router.prefetch(schedulePath);
+  }, [canOpenSchedule, loading, router]);
 
   useEffect(() => {
     return () => {
@@ -222,8 +230,8 @@ export const MapContainer: React.FC<MapContainerProps> = ({
                 </button>
                 {canOpenSchedule && (
                   <Link
-                    href="/schedule"
-                    prefetch={false}
+                    href={schedulePath}
+                    prefetch
                     onNavigate={() => setIsMenuOpen(false)}
                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-ink-muted hover:bg-memory-tint hover:text-memory active:bg-memory-line transition-colors"
                   >
