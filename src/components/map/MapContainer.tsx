@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Navigation, AlertCircle, Loader2, Menu, X, Heart, Trash2, MapPinPlus, User as UserIcon, Settings } from "lucide-react";
+import Link from "next/link";
+import { Navigation, AlertCircle, Loader2, Menu, X, Heart, Trash2, MapPinPlus, User as UserIcon, Settings, Calendar } from "lucide-react";
 
 interface MapContainerProps {
   mapContainerRef: React.RefObject<HTMLDivElement | null>;
   loading: boolean;
   mapError: string | null;
   locateUser: () => void;
+  canOpenSchedule: boolean;
   onOpenSpotList?: () => void;
   onOpenAddressSearch?: () => void;
   onOpenTrash?: () => void;
@@ -25,6 +27,7 @@ export const MapContainer: React.FC<MapContainerProps> = ({
   loading,
   mapError,
   locateUser,
+  canOpenSchedule,
   onOpenSpotList,
   onOpenAddressSearch,
   onOpenTrash,
@@ -217,6 +220,17 @@ export const MapContainer: React.FC<MapContainerProps> = ({
                   <Heart className="w-4 h-4 fill-current" />
                   추억 모아보기
                 </button>
+                {canOpenSchedule && (
+                  <Link
+                    href="/schedule"
+                    prefetch={false}
+                    onNavigate={() => setIsMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-ink-muted hover:bg-memory-tint hover:text-memory active:bg-memory-line transition-colors"
+                  >
+                    <Calendar className="w-4 h-4" aria-hidden />
+                    일정
+                  </Link>
+                )}
                 <button
                   onClick={() => {
                     onOpenAddressSearch?.();

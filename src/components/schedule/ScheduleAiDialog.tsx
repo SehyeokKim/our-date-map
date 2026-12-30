@@ -26,16 +26,20 @@ export function ScheduleAiDialog({ preview, timeZone, onClose, onConfirmed }: {
   }, []);
 
   async function send(action: "preview" | "confirm") {
-    if (preview || inFlight.current || (action === "preview" ? !text.trim() : !draft)) return;
+    const submittedText = text.trim();
+    if (preview || inFlight.current || (action === "preview" ? !submittedText : !draft)) return;
     inFlight.current = true;
     setPending(action);
     setMessage(null);
-    if (action === "preview") setSent(text.trim());
+    if (action === "preview") {
+      setSent(submittedText);
+      setText("");
+    }
     try {
       const response = await fetch("/api/schedule/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action === "preview" ? { action, text, category, timeZone } : { action, draftId: draft?.id }),
+        body: JSON.stringify(action === "preview" ? { action, text: submittedText, category, timeZone } : { action, draftId: draft?.id }),
       });
       const result: { draft?: ScheduleAiDraft; events?: ScheduleEvent[]; message?: string; clarification?: string } = await response.json();
       if (!response.ok) {
@@ -48,7 +52,6 @@ export function ScheduleAiDialog({ preview, timeZone, onClose, onConfirmed }: {
       } else if (result.events?.length) {
         onConfirmed(result.events);
         setDraft(null);
-        setText("");
         setSent("");
         setMessage({ text: `일정 ${result.events.length}개를 등록했어요.` });
       } else {
@@ -91,11 +94,16 @@ export function ScheduleAiDialog({ preview, timeZone, onClose, onConfirmed }: {
             </div>
           )}
           {message && <p role={message.error ? "alert" : "status"} className={`w-fit rounded-xl px-3 py-2 text-sm break-words whitespace-pre-wrap ${message.error ? "bg-warn-tint text-warn" : "bg-surface-2"}`}>{message.text}</p>}
+          {message && sent && !draft && !pending && !text && (
+            <button type="button" onClick={() => setText(sent)} className="px-2 text-xs font-semibold text-ink-muted hover:text-plan-strong">
+              입력 수정
+            </button>
+          )}
         </div>
       )}
       {draft ? (
         <div className="flex shrink-0 justify-end gap-2 pt-1">
-          <button type="button" disabled={pending !== null} onClick={() => { setDraft(null); setSent(""); setMessage(null); }}
+          <button type="button" disabled={pending !== null} onClick={() => { setText(sent); setDraft(null); setSent(""); setMessage(null); }}
             className="px-2 text-sm font-semibold text-ink-muted hover:text-plan-strong disabled:opacity-50">입력 수정</button>
           <button type="button" disabled={pending !== null} className={actionButton} onClick={() => void send("confirm")}>
             {pending === "confirm" ? "등록 중…" : `${draft.events.length}개 등록`}

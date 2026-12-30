@@ -440,6 +440,7 @@ export default function Home() {
         loading={loadingMap}
         mapError={mapError}
         locateUser={locateUser}
+        canOpenSchedule={!!user}
         onOpenSpotList={() => setIsSpotListOpen(true)}
         onOpenAddressSearch={() => {
           setAddressSearchTarget("memory");

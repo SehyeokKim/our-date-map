@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import Link from "next/link";
 import { Heart, Calendar, ChevronDown, MapPin, Sparkles, MessageSquare } from "lucide-react";
 import { AppMode } from "@/types/planner";
 import { User } from "@supabase/supabase-js";
@@ -76,11 +75,10 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <div ref={headerRef} className="absolute top-4 left-6 right-6 z-30 mx-auto max-w-md">
-      <div className="flex items-stretch gap-2">
       {/* Main Header Bar */}
       <header
         onClick={() => setIsOpen(!isOpen)}
-        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-2xl border border-line/70 bg-surface/90 px-3 py-3 shadow-[var(--shadow-card)] backdrop-blur-md transition-all duration-200 active:scale-[0.99] sm:px-4"
+        className="flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-2xl border border-line/70 bg-surface/90 px-3 py-3 shadow-[var(--shadow-card)] backdrop-blur-md transition-all duration-200 active:scale-[0.99] sm:px-4"
       >
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <div
@@ -152,12 +150,6 @@ export const Header: React.FC<HeaderProps> = ({
           />
         </div>
       </header>
-      {user && (
-        <Link href="/schedule" prefetch={false} className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl border border-plan-line bg-surface px-3 text-xs font-semibold text-plan-strong shadow-[var(--shadow-card)] hover:bg-plan-tint">
-          <Calendar size={16} aria-hidden /> 일정
-        </Link>
-      )}
-      </div>
 
       {/* Interactive Dropdown Menu */}
       {isOpen && (
