@@ -4,7 +4,7 @@ const datePattern = /(?<![\d-])(?:(?:(\d{4})년\s*|(작년|올해|내년)\s*)?(\
 const timePattern = /(?<!\d)(?:(오전|오후)\s*)?(\d{1,2})(?:\s*:\s*(\d{2})(?!\d)|\s*시(?!간)(?:\s*(?:(\d{1,2})\s*분|(반)))?)/g;
 const twoDigits = (value: number | string) => String(value).padStart(2, "0");
 
-export function readExplicitSchedule(text: string, referenceDay: string, previousDate?: string) {
+export function readExplicitSchedule(text: string, referenceDay: string, previousDate?: string, periodHint?: "오전" | "오후") {
   const dates = new Set<string>();
   const times = new Set<string>();
   const ambiguousTimes = new Set<string>();
@@ -31,6 +31,8 @@ export function readExplicitSchedule(text: string, referenceDay: string, previou
       times.add(`${twoDigits((hour % 12) + (period === "오후" ? 12 : 0))}:${twoDigits(minutes)}`);
     } else if (hour === 0 || hour >= 13 || rawHour.startsWith("0") || (clockMinutes && rawHour.length === 2)) {
       times.add(`${twoDigits(hour)}:${twoDigits(minutes)}`);
+    } else if (periodHint) {
+      times.add(`${twoDigits((hour % 12) + (periodHint === "오후" ? 12 : 0))}:${twoDigits(minutes)}`);
     } else {
       ambiguousTimes.add(`${twoDigits(hour % 12)}:${twoDigits(minutes)}`);
     }
