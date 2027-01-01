@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, X } from "lucide-react";
 import type { ScheduleCategory, ScheduleEvent } from "@/lib/schedule/dates";
 import { MAX_SCHEDULE_CHAT_LENGTH, MAX_SCHEDULE_CHAT_MESSAGES, type ScheduleAiChatMessage, type ScheduleAiDraft } from "@/types/schedule-ai";
@@ -64,7 +64,7 @@ export function ScheduleAiDialog({ preview, timeZone, onClose, onConfirmed }: {
       if (result.events?.length) {
         onConfirmed(result.events);
         setDraft(null);
-        setMessages([...nextMessages, { role: "assistant", text: result.reply || `일정 ${result.events.length}개를 등록했어요.` }]);
+        setMessages([...nextMessages, { role: "assistant", text: draft?.savedReply || result.reply || `일정 ${result.events.length}개를 등록했어요.` }]);
         setContextStart(nextMessages.length + 1);
       } else if (action === "confirm") {
         throw new Error("등록된 일정을 확인하지 못했어요. 다시 시도해 주세요.");
@@ -95,6 +95,23 @@ export function ScheduleAiDialog({ preview, timeZone, onClose, onConfirmed }: {
     composer.current?.focus();
   }
 
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.metaKey ||
+        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+
+    event.preventDefault();
+    const input = event.currentTarget;
+    if (!event.altKey) {
+      if (!event.repeat) input.form?.requestSubmit();
+      return;
+    }
+
+    const { selectionStart, selectionEnd, value } = input;
+    if (input.readOnly || value.length - (selectionEnd - selectionStart) >= MAX_SCHEDULE_CHAT_LENGTH) return;
+    input.setRangeText("\n", selectionStart, selectionEnd, "end");
+    setText(input.value);
+  }
+
   return (
     <dialog ref={dialog} aria-labelledby="schedule-ai-title" onClose={onClose}
       onCancel={(event) => { if (inFlight.current) event.preventDefault(); }}
@@ -116,9 +133,8 @@ export function ScheduleAiDialog({ preview, timeZone, onClose, onConfirmed }: {
                 {draft.events.map((event, index) => (
                   <li key={`${draft.id}-${index}`} className="py-2 text-sm">
                     <p className="break-words font-semibold">{event.title}</p>
-                    <time dateTime={`${event.date}T${event.time}`} className="text-ink-muted tabular-nums">{event.date} · {event.time}</time>
-                    {event.location && <p className="break-words text-ink-muted">{event.location}</p>}
-                    {event.reminderMinutesBefore !== null && <p className="text-xs text-ink-muted">알림 시간 {event.reminderMinutesBefore}분 전</p>}
+                    <time dateTime={event.date} className="text-ink-muted tabular-nums">{event.date}</time>
+                    {event.memo && <p className="mt-0.5 break-words whitespace-pre-wrap text-ink-muted">{event.memo}</p>}
                   </li>
                 ))}
               </ul>
@@ -149,7 +165,8 @@ export function ScheduleAiDialog({ preview, timeZone, onClose, onConfirmed }: {
         )}
         <div className="mt-1.5 flex items-end gap-2">
           <label className="sr-only" htmlFor="schedule-chat">일정 문장</label>
-          <textarea ref={composer} id="schedule-chat" rows={2} maxLength={MAX_SCHEDULE_CHAT_LENGTH} value={text} readOnly={pending !== null} onChange={(event) => setText(event.target.value)}
+          <textarea ref={composer} id="schedule-chat" rows={2} maxLength={MAX_SCHEDULE_CHAT_LENGTH} value={text} readOnly={pending !== null}
+            onChange={(event) => setText(event.target.value)} onKeyDown={handleComposerKeyDown}
             className="min-w-0 flex-1 resize-none rounded-xl border border-line bg-bg px-3 py-2 text-base leading-snug focus-visible:outline-2 focus-visible:outline-plan" />
           <button type="submit" aria-label="메시지 보내기" disabled={pending !== null || preview || !text.trim()} className={`${actionButton} flex size-10 shrink-0 items-center justify-center p-0`}>
             <ArrowUp size={18} aria-hidden />

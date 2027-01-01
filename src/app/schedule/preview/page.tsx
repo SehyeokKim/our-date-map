@@ -19,7 +19,8 @@ export default function PreviewSchedulePage() {
   const events: ScheduleEvent[] = rows.map(([offset, time, title, location, mine], index) => ({
     id: `preview-${index}`, owner_id: mine ? viewer : "preview-partner", title,
     starts_at: `${addDays(today, offset)}T${time}:00+09:00`, ends_at: null, location: location || null,
-    reminder_minutes_before: null, shared_with_partner: true, category: index === 1 || index === 3 ? "shared" : "personal",
+    all_day: false, memo: null, reminder_minutes_before: null,
+    shared_with_partner: true, category: index === 1 || index === 3 ? "shared" : "personal",
   }));
   return <ScheduleCalendar userId={viewer} referenceTime={referenceTime.toISOString()} previewEvents={events} />;
 }

@@ -1,45 +1,28 @@
-import { isDateKey } from "./dates";
+import { addDays, isDateKey } from "./dates";
 
 const datePattern = /(?<![\d-])(?:(?:(\d{4})년\s*|(작년|올해|내년)\s*)?(\d{1,2})월\s*(\d{1,2})일|(?:(\d{4})-|(작년|올해|내년)\s+)?(\d{1,2})-(\d{1,2})(?![\d-]))/g;
-const timePattern = /(?<!\d)(?:(오전|오후)\s*)?(\d{1,2})(?:\s*:\s*(\d{2})(?!\d)|\s*시(?!간)(?:\s*(?:(\d{1,2})\s*분|(반)))?)/g;
+const dateReference = /\d{1,2}\s*(?:월|일)|\d{1,2}[./-]\d{1,2}|오늘|내일|모레|글피|어제|그제|요일|주말|(?:이번|다음|지난)\s*(?:주|달)|(?:\d+|하루|이틀|사흘|나흘)\s*(?:일\s*)?(?:뒤|후|전)|월말|월초|말일|설날|추석|크리스마스|신정|\b(?:today|tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|january|february|march|april|may|june|july|august|september|october|november|december)\b/iu;
+const relativeDays: Record<string, number> = { 오늘: 0, 내일: 1, 모레: 2, 내일모레: 2, 글피: 3, 어제: -1, 그제: -2 };
 const twoDigits = (value: number | string) => String(value).padStart(2, "0");
 
-export function readExplicitSchedule(text: string, referenceDay: string, previousDate?: string, periodHint?: "오전" | "오후") {
+export function readScheduleDateEvidence(quotes: string[], referenceDay: string, previousDate?: string) {
   const dates = new Set<string>();
-  const times = new Set<string>();
-  const ambiguousTimes = new Set<string>();
-  let invalidDate = false;
-  let invalidTime = false;
+  let invalid = false;
   const referenceYear = Number(referenceDay.slice(0, 4));
 
-  for (const [, koreanYear, koreanRelative, koreanMonth, koreanDay, numericYear, numericRelative, numericMonth, numericDay] of text.matchAll(datePattern)) {
-    const relative = koreanRelative ?? numericRelative;
-    const year = koreanYear ?? numericYear ?? (relative
-      ? referenceYear + (relative === "내년" ? 1 : relative === "작년" ? -1 : 0)
-      : (previousDate ?? referenceDay).slice(0, 4));
-    const date = `${year}-${twoDigits(koreanMonth ?? numericMonth)}-${twoDigits(koreanDay ?? numericDay)}`;
-    if (isDateKey(date)) dates.add(date);
-    else invalidDate = true;
-  }
-
-  for (const [, period, rawHour, clockMinutes, spokenMinutes, half] of text.matchAll(timePattern)) {
-    const hour = Number(rawHour);
-    const minutes = Number(clockMinutes ?? spokenMinutes ?? (half ? 30 : 0));
-    if (hour > 23 || minutes > 59 || (period && (hour < 1 || hour > 12))) {
-      invalidTime = true;
-    } else if (period) {
-      times.add(`${twoDigits((hour % 12) + (period === "오후" ? 12 : 0))}:${twoDigits(minutes)}`);
-    } else if (hour === 0 || hour >= 13 || rawHour.startsWith("0") || (clockMinutes && rawHour.length === 2)) {
-      times.add(`${twoDigits(hour)}:${twoDigits(minutes)}`);
-    } else if (periodHint) {
-      times.add(`${twoDigits((hour % 12) + (periodHint === "오후" ? 12 : 0))}:${twoDigits(minutes)}`);
-    } else {
-      ambiguousTimes.add(`${twoDigits(hour % 12)}:${twoDigits(minutes)}`);
+  for (const quote of quotes) {
+    const relativeDay = quote.match(/^(오늘|내일|모레|내일모레|글피|어제|그제)(?:에|로)?$/u)?.[1];
+    if (relativeDay) dates.add(addDays(referenceDay, relativeDays[relativeDay]));
+    for (const [, koreanYear, koreanRelative, koreanMonth, koreanDay, numericYear, numericRelative, numericMonth, numericDay] of quote.matchAll(datePattern)) {
+      const relative = koreanRelative ?? numericRelative;
+      const year = koreanYear ?? numericYear ?? (relative
+        ? referenceYear + (relative === "내년" ? 1 : relative === "작년" ? -1 : 0)
+        : (previousDate ?? referenceDay).slice(0, 4));
+      const date = `${year}-${twoDigits(koreanMonth ?? numericMonth)}-${twoDigits(koreanDay ?? numericDay)}`;
+      if (isDateKey(date)) dates.add(date);
+      else invalid = true;
     }
   }
 
-  const date = dates.size === 1 ? [...dates][0] : null;
-  const time = times.size === 1 ? [...times][0] : null;
-  if (time) ambiguousTimes.delete(`${twoDigits(Number(time.slice(0, 2)) % 12)}:${time.slice(3)}`);
-  return { date, time, invalidDate, invalidTime, ambiguousTime: ambiguousTimes.size > 0, multiple: dates.size > 1 || times.size > 1 };
+  return { date: dates.size === 1 ? [...dates][0] : null, invalid: invalid || dates.size > 1 || !quotes.some((quote) => dateReference.test(quote)) };
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, X } from "lucide-react";
-import { addDays, changeMonth, dateKey, localStart, monthGrid, scheduleEnd, SCHEDULE_ZONE } from "@/lib/schedule/dates";
+import { addDays, calendarDateStart, changeMonth, dateKey, MAX_SCHEDULE_MEMO_LENGTH, monthGrid, scheduleEnd, scheduleEventDays, SCHEDULE_ZONE } from "@/lib/schedule/dates";
 import type { ScheduleCategory, ScheduleEvent, ScheduleRange } from "@/lib/schedule/dates";
 import { requestWidgetRefresh, useWidgetRefreshOnOpen } from "@/lib/schedule/widget-client";
 import { ScheduleAiDialog } from "./ScheduleAiDialog";
@@ -24,7 +24,7 @@ type ScheduleProps = {
 
 type SaveResult = { event?: ScheduleEvent; message?: string };
 
-const initialManual = { title: "", time: "" };
+const initialManual = { title: "", memo: "" };
 const subscribeToTimeZone = () => () => {};
 const defaultTimeZone = () => SCHEDULE_ZONE;
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || SCHEDULE_ZONE;
@@ -106,8 +106,7 @@ export function ScheduleCalendar({ userId, referenceTime, previewEvents }: Sched
     const events = preview ? demoEvents : loaded?.month === month ? loaded.events : [];
     for (const event of events) {
       if (scope !== "all" && scope !== event.category) continue;
-      const first = dateKey(new Date(event.starts_at), timeZone);
-      const last = event.ends_at ? dateKey(new Date(Date.parse(event.ends_at) - 1), timeZone) : first;
+      const { start: first, end: last } = scheduleEventDays(event, timeZone);
       for (const day of days) {
         if (day < first || day > last) continue;
         const group = grouped.get(day) ?? [];
@@ -140,7 +139,7 @@ export function ScheduleCalendar({ userId, referenceTime, previewEvents }: Sched
 
   function showSavedEvents(events: ScheduleEvent[]) {
     if (!events.length) return;
-    const firstDay = dateKey(new Date(events[0].starts_at), timeZone);
+    const firstDay = scheduleEventDays(events[0], timeZone).start;
     setActiveDay(firstDay);
     if (scope === "personal" && events.some((event) => event.category === "shared")) setScope("all");
     if (preview) {
@@ -168,13 +167,13 @@ export function ScheduleCalendar({ userId, referenceTime, previewEvents }: Sched
       if (submission.current?.key !== fingerprint) submission.current = { key: fingerprint, id: crypto.randomUUID() };
       let result: SaveResult;
       if (preview) {
-        const startsAt = localStart(form.date, form.time, timeZone);
+        const startsAt = calendarDateStart(form.date);
         const spansDays = form.endDate > form.date;
-        const endsAt = spansDays ? scheduleEnd(form.endDate, timeZone) : null;
-        if (!startsAt || !form.title.trim() || (spansDays && !endsAt)) throw new Error("일정 이름, 날짜와 시간을 확인해 주세요.");
+        const endsAt = spansDays ? scheduleEnd(form.endDate, "UTC") : null;
+        if (!form.title.trim() || (spansDays && !endsAt)) throw new Error("일정 제목과 날짜를 확인해 주세요.");
         result = { event: {
           id: submission.current.id, owner_id: userId, title: form.title.trim(), starts_at: startsAt, ends_at: endsAt,
-          category, shared_with_partner: true, location: null, reminder_minutes_before: null,
+          all_day: true, memo: form.memo.trim() || null, category, shared_with_partner: true, location: null, reminder_minutes_before: null,
         } };
       } else {
         const response = await fetch("/api/schedule", {
@@ -186,13 +185,12 @@ export function ScheduleCalendar({ userId, referenceTime, previewEvents }: Sched
       }
       if (!result.event) throw new Error("등록된 일정을 확인하지 못했어요.");
       const saved = result.event;
-      const savedDay = dateKey(new Date(saved.starts_at), timeZone);
+      const { start: savedDay, end: finalDay } = scheduleEventDays(saved, timeZone);
       showSavedEvents([saved]);
       setManual(initialManual);
       setManualRange(null);
       submission.current = null;
-      const finalDay = saved.ends_at ? dateKey(new Date(Date.parse(saved.ends_at) - 1), timeZone) : null;
-      setNotice({ message: `${savedDay}${finalDay ? ` ~ ${finalDay}` : ""} · ${saved.title} ${preview ? "미리보기에 추가했어요." : "등록했어요."}` });
+      setNotice({ message: `${savedDay}${finalDay !== savedDay ? ` ~ ${finalDay}` : ""} · ${saved.title} ${preview ? "미리보기에 추가했어요." : "등록했어요."}` });
     } catch (error) {
       setNotice({ message: error instanceof Error ? error.message : "일정을 저장하지 못했어요.", error: true });
     } finally {
@@ -272,7 +270,9 @@ export function ScheduleCalendar({ userId, referenceTime, previewEvents }: Sched
             <form onSubmit={(event) => void save(event)} className="space-y-4">
               <fieldset disabled={saving} className="min-w-0 space-y-4 disabled:opacity-65">
                 <label className="block space-y-1 text-sm font-semibold">일정 이름<input required maxLength={100} className={inputClass} value={manual.title} onChange={(event) => setManual({ ...manual, title: event.target.value })} /></label>
-                <label className="block space-y-1 text-sm font-semibold">{multiDay ? "시작 시간" : "시간"}<input required type="time" className={inputClass} value={manual.time} onChange={(event) => setManual({ ...manual, time: event.target.value })} /></label>
+                <label className="block space-y-1 text-sm font-semibold">일정 메모 <span className="font-normal text-ink-muted">(선택)</span>
+                  <textarea rows={3} maxLength={MAX_SCHEDULE_MEMO_LENGTH} className={`${inputClass} resize-y`} value={manual.memo} onChange={(event) => setManual({ ...manual, memo: event.target.value })} />
+                </label>
               </fieldset>
               {categoryPicker}
               <button type="submit" disabled={saving} className={`${primary} w-full`}>{saving ? "등록 중…" : "일정 저장"}</button>
@@ -281,21 +281,26 @@ export function ScheduleCalendar({ userId, referenceTime, previewEvents }: Sched
             : loadError ? <p role="alert" className="rounded-xl bg-warn-tint p-3 text-sm text-warn">{loadError}</p>
               : selectedEvents.length === 0 ? <p className="py-3 text-sm text-ink-muted">등록된 일정이 없어요.</p>
                 : <ul className="divide-y divide-line">
-                  {selectedEvents.map((item) => <li key={item.id} className="flex items-start gap-3 py-2.5">
-                    <span className="pt-0.5 text-sm font-semibold tabular-nums text-ink-muted">
-                      {dateKey(new Date(item.starts_at), timeZone) === selectedDay
-                        ? <time dateTime={item.starts_at}>{clock.format(new Date(item.starts_at))}</time> : "계속"}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold">{item.title}</p>
-                      {item.ends_at && <p className="mt-0.5 text-xs text-ink-muted">{formatDay(dateKey(new Date(item.starts_at), timeZone))} ~ {formatDay(dateKey(new Date(Date.parse(item.ends_at) - 1), timeZone))}</p>}
-                      {item.location && <p className="mt-0.5 break-words text-xs text-ink-muted">{item.location}</p>}
-                      {item.reminder_minutes_before !== null && <p className="mt-1 text-xs text-ink-muted">{item.reminder_minutes_before}분 전 알림 시간 저장됨</p>}
-                    </div>
-                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${item.category === "shared" ? "bg-memory-tint text-memory-strong" : "bg-plan-tint text-plan-strong"}`}>
-                      {item.category === "shared" ? "공유 일정" : item.owner_id === userId ? "개인 일정" : "개인 일정 · 상대"}
-                    </span>
-                  </li>)}
+                  {selectedEvents.map((item) => {
+                    const { start: first, end: last } = scheduleEventDays(item, timeZone);
+                    return (
+                      <li key={item.id} className="flex items-start gap-3 py-2.5">
+                        {!item.all_day && <span className="pt-0.5 text-sm font-semibold tabular-nums text-ink-muted">
+                          {first === selectedDay ? <time dateTime={item.starts_at}>{clock.format(new Date(item.starts_at))}</time> : "계속"}
+                        </span>}
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-semibold">{item.title}</p>
+                          {first !== last && <p className="mt-0.5 text-xs text-ink-muted">{formatDay(first)} ~ {formatDay(last)}</p>}
+                          {item.memo && <p className="mt-0.5 break-words whitespace-pre-wrap text-xs text-ink-muted">{item.memo}</p>}
+                          {item.location && <p className="mt-0.5 break-words text-xs text-ink-muted">{item.location}</p>}
+                          {item.reminder_minutes_before !== null && <p className="mt-1 text-xs text-ink-muted">{item.reminder_minutes_before}분 전 알림 시간 저장됨</p>}
+                        </div>
+                        <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${item.category === "shared" ? "bg-memory-tint text-memory-strong" : "bg-plan-tint text-plan-strong"}`}>
+                          {item.category === "shared" ? "공유 일정" : item.owner_id === userId ? "개인 일정" : "개인 일정 · 상대"}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>}
           {noticeElement}
         </div>

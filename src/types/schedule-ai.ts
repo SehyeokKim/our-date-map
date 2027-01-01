@@ -13,13 +13,12 @@ export type ScheduleAiChatMessage = {
 export type ScheduleAiCandidate = {
   title: string;
   date: string;
-  time: string;
-  location: string | null;
-  reminderMinutesBefore: number | null;
+  memo: string | null;
 };
 
 export type ScheduleAiDraft = {
   id: string;
   category: ScheduleCategory;
   events: ScheduleAiCandidate[];
+  savedReply?: string | null;
 };

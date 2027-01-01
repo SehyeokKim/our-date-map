@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import { extractScheduleBatch, writeScheduleReply, type ExtractedBatch } from "@/lib/schedule/ai";
-import { readExplicitSchedule } from "@/lib/schedule/ai-dates";
-import { dateKey, isDateKey, isTimeZone, localStart, type ScheduleCategory } from "@/lib/schedule/dates";
+import { extractScheduleBatch, type ExtractedBatch } from "@/lib/schedule/ai";
+import { readScheduleDateEvidence } from "@/lib/schedule/ai-dates";
+import { calendarDateStart, dateKey, isDateKey, isTimeZone, type ScheduleCategory } from "@/lib/schedule/dates";
 import { isSameOrigin, scheduleJson } from "@/lib/schedule/http";
-import { isReminderOffset, isScheduleId, plainScheduleText, readScheduleJson, scheduleDatabaseError } from "@/lib/schedule/validation";
+import { isScheduleId, plainScheduleText, readScheduleJson, readScheduleMemo, scheduleDatabaseError } from "@/lib/schedule/validation";
 import {
   MAX_SCHEDULE_AI_EVENTS, MAX_SCHEDULE_CHAT_LENGTH, MAX_SCHEDULE_CHAT_MESSAGES, MAX_SCHEDULE_CHAT_REPLY_LENGTH,
   type ScheduleAiCandidate, type ScheduleAiChatMessage,
@@ -27,7 +27,7 @@ function readChatMessages(value: unknown): ScheduleAiChatMessage[] | null {
 }
 
 function readEventQuotes(value: unknown, messages: ScheduleAiChatMessage[]) {
-  if (!Array.isArray(value) || !value.length || value.length > MAX_SCHEDULE_AI_EVENTS) return null;
+  if (!Array.isArray(value) || value.length > MAX_SCHEDULE_CHAT_MESSAGES) return null;
   const quotes: string[] = [];
   for (const item of value) {
     const { messageIndex, quote } = item ?? {};
@@ -50,69 +50,48 @@ function isChatConfirmation(text: string) {
 
 function reviewBatch(batch: ExtractedBatch, messages: ScheduleAiChatMessage[], referenceDay: string, timeZone: string, category: ScheduleCategory) {
   if (!batch.events.length || batch.events.length > MAX_SCHEDULE_AI_EVENTS) {
-    return { issues: [`한 번에 검토할 수 있는 일정은 1개부터 ${MAX_SCHEDULE_AI_EVENTS}개까지`] };
+    return { clarification: `한 번에 ${MAX_SCHEDULE_AI_EVENTS}개까지 등록할 수 있어요. 등록할 일정의 날짜와 제목을 알려 주세요.` };
   }
 
   const events: ScheduleAiCandidate[] = [];
-  const entries: { title: string; starts_at: string; time_zone: string; category: ScheduleCategory; location: string | null; reminder_minutes_before: number | null }[] = [];
-  const issues: string[] = [];
+  const entries: { title: string; starts_at: string; all_day: true; memo: string | null; time_zone: string; category: ScheduleCategory }[] = [];
+  const questions: string[] = [];
   let previousDate: string | undefined;
   for (const [index, item] of batch.events.entries()) {
-    const quotes = readEventQuotes(item.sources, messages);
-    if (!quotes) {
-      issues.push(`${index + 1}번째 일정의 날짜, 시간, 이름이 사용자가 입력한 내용과 일치하는지 확인 필요`);
+    const title = plainScheduleText(item.title, 100);
+    const titleQuotes = readEventQuotes(item.titleSources, messages);
+    if (!title || !titleQuotes?.some((quote) => quote.includes(title))) {
+      questions.push(`${index + 1}번째 일정의 제목을 알려 주세요.`);
       continue;
     }
 
-    const period = quotes.at(-1)?.match(/^(오전|오후)(?:에|요|예요|에요|입니다)?[.!]?$/u)?.[1];
-    const explicit = readExplicitSchedule(quotes.join(" "), referenceDay, previousDate,
-      period === "오전" || period === "오후" ? period : undefined);
+    const dateQuotes = readEventQuotes(item.dateSources, messages);
+    const explicit = readScheduleDateEvidence(dateQuotes ?? [], referenceDay, previousDate);
     const date = explicit.date ?? item.date;
-    const time = explicit.time ?? item.time;
-    const title = plainScheduleText(item.title, 100);
-    const location = item.location == null || item.location === "" ? null : plainScheduleText(item.location, 160);
-    const reminder = item.reminderMinutesBefore ?? null;
-    const hasTitle = title && quotes.some((quote) => quote.includes(title));
-    const label = hasTitle ? `‘${title}’` : `${index + 1}번째 일정`;
-
-    if (explicit.multiple) issues.push(`${label}에 여러 날짜나 시간이 있어 어느 한 쌍을 쓸지 확인 필요`);
-    else if (explicit.invalidDate || !isDateKey(date)) {
-      issues.push(`${label}의 날짜가 없거나 유효하지 않음`);
-    } else if (explicit.invalidTime || explicit.ambiguousTime || typeof time !== "string") {
-      issues.push(`${label}의 시작 시간이 없거나 모호함. 오전·오후 또는 24시간제 확인 필요`);
-    } else if (!hasTitle) {
-      issues.push(`${label}의 이름을 사용자가 직접 알려줘야 함`);
-    } else if ((item.location && (!location || !quotes.some((quote) => quote.includes(location)))) || !isReminderOffset(reminder)) {
-      issues.push(`${label}의 장소 또는 알림 시간 확인 필요`);
-    } else {
-      const startsAt = localStart(date, time, timeZone);
-      if (!startsAt) {
-        issues.push(`${label}의 시간을 선택한 시간대에서 정확히 정할 수 없음`);
-        continue;
-      }
-      events.push({ title, date, time, location, reminderMinutesBefore: reminder });
-      entries.push({ title, starts_at: startsAt, time_zone: timeZone, category, location, reminder_minutes_before: reminder });
-      previousDate = date;
+    if (explicit.invalid || !isDateKey(date)) {
+      questions.push(`‘${title}’의 날짜를 알려 주세요.`);
+      continue;
     }
+
+    const memoQuotes = readEventQuotes(item.memoSources, messages);
+    const memo = memoQuotes && readScheduleMemo([...new Set(memoQuotes)].join("\n"));
+    if (!memoQuotes || memo === undefined) {
+      questions.push(`‘${title}’의 메모를 확인하지 못했어요. 내용을 나눠서 다시 보내 주세요.`);
+      continue;
+    }
+    events.push({ title, date, memo });
+    entries.push({ title, starts_at: calendarDateStart(date), all_day: true, memo, time_zone: timeZone, category });
+    previousDate = date;
   }
-  return issues.length ? { issues } : { events, entries };
+  return questions.length ? { clarification: questions.join("\n") } : { events, entries };
 }
 
-async function confirmDraft(supabase: Awaited<ReturnType<typeof createClient>>, draftId: string, apiKey: string | undefined) {
+async function confirmDraft(supabase: Awaited<ReturnType<typeof createClient>>, draftId: string) {
   const { data, error } = await supabase.rpc("confirm_schedule_ai_draft", { p_draft_id: draftId });
   if (error) return scheduleJson({ message: scheduleDatabaseError }, 503);
   if (!Array.isArray(data) || !data.length) return scheduleJson({ message: "확인 시간이 지났어요. 대화에서 다시 일정을 확인해 주세요." }, 410);
 
-  let reply = `일정 ${data.length}개를 등록했어요.`;
-  if (apiKey) {
-    try {
-      const quota = await supabase.rpc("consume_schedule_ai_quota");
-      if (!quota.error && quota.data) reply = await writeScheduleReply(apiKey, { kind: "saved", count: data.length }) ?? reply;
-    } catch {
-      // The transaction succeeded even if the conversational receipt could not be generated.
-    }
-  }
-  return scheduleJson({ events: data, reply });
+  return scheduleJson({ events: data });
 }
 
 export async function POST(request: Request) {
@@ -127,7 +106,7 @@ export async function POST(request: Request) {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (input.action === "confirm") {
     if (!isScheduleId(input.draftId)) return scheduleJson({ message: "확인할 일정이 없어요." }, 400);
-    return confirmDraft(supabase, input.draftId, apiKey);
+    return confirmDraft(supabase, input.draftId);
   }
 
   const messages = readChatMessages(input.messages ?? [{ role: "user", text: input.text }]);
@@ -137,7 +116,7 @@ export async function POST(request: Request) {
   }
 
   const draftId = isScheduleId(input.draftId) ? input.draftId : null;
-  if (draftId && isChatConfirmation(messages[messages.length - 1].text)) return confirmDraft(supabase, draftId, apiKey);
+  if (draftId && isChatConfirmation(messages[messages.length - 1].text)) return confirmDraft(supabase, draftId);
 
   if (!apiKey) return scheduleJson({ message: "AI 일정 등록을 사용하려면 서버에 OpenAI API 키를 설정해 주세요." }, 503);
   const quota = await supabase.rpc("consume_schedule_ai_quota");
@@ -161,17 +140,9 @@ export async function POST(request: Request) {
   }
 
   const review = reviewBatch(batch, messages, dateKey(now, timeZone), timeZone, category);
-  if (!review.entries) {
-    let reply = "일정의 이름, 날짜와 시간을 다시 확인해 주세요.";
-    try {
-      reply = await writeScheduleReply(apiKey, { kind: "validation", issues: review.issues }) ?? reply;
-    } catch {
-      // Keep the draft blocked if the model cannot phrase the validation feedback.
-    }
-    return scheduleJson({ reply, clarification: reply });
-  }
+  if (!review.entries) return scheduleJson({ reply: review.clarification, clarification: review.clarification });
 
   const draft = await supabase.rpc("prepare_schedule_ai_draft", { p_entries: review.entries });
   if (draft.error || !draft.data) return scheduleJson({ message: scheduleDatabaseError }, 503);
-  return scheduleJson({ reply: batch.reply, draft: { id: draft.data, category, events: review.events } });
+  return scheduleJson({ reply: batch.reply, draft: { id: draft.data, category, events: review.events, savedReply: batch.savedReply } });
 }

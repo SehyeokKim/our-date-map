@@ -70,6 +70,11 @@ function format(value, pattern) {
   return formatter.string(new Date(value));
 }
 
+function formatCalendarDate(value) {
+  const date = new Date(value);
+  return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
+}
+
 function render(connection, result) {
   const widget = new ListWidget();
   const background = Color.dynamic(new Color("f3f6ed"), new Color("1b241e"));
@@ -89,9 +94,10 @@ function render(connection, result) {
   const family = config.widgetFamily || "medium";
   const rows = result.events?.slice(0, family === "small" ? 2 : family === "medium" ? 3 : 7) ?? [];
   for (const event of rows) {
+    const formatDay = event.all_day ? formatCalendarDate : (value) => format(value, "M/d");
     const date = event.ends_at
-      ? `${format(event.starts_at, "M/d")}–${format(Date.parse(event.ends_at) - 1, "M/d")}`
-      : format(event.starts_at, "M/d HH:mm");
+      ? `${formatDay(event.starts_at)}–${formatDay(Date.parse(event.ends_at) - 1)}`
+      : event.all_day ? formatCalendarDate(event.starts_at) : format(event.starts_at, "M/d HH:mm");
     const kind = event.category === "shared" ? " · 함께" : event.is_own ? "" : " · 상대";
     const text = widget.addText(`${date}  ${event.title}${kind}`);
     text.font = Font.mediumSystemFont(11);

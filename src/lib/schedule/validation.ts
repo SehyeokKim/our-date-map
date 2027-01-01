@@ -1,3 +1,5 @@
+import { MAX_SCHEDULE_MEMO_LENGTH } from "./dates";
+
 export const scheduleDatabaseError = "일정 데이터베이스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 export function isScheduleId(value: unknown): value is string {
@@ -8,6 +10,14 @@ export function plainScheduleText(value: unknown, maxLength: number) {
   if (typeof value !== "string") return null;
   const text = value.trim();
   return text && text.length <= maxLength && !/[<>\u0000-\u001f\u007f]/u.test(text) ? text : null;
+}
+
+export function readScheduleMemo(value: unknown) {
+  if (value == null) return null;
+  if (typeof value !== "string") return undefined;
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  if (text.length > MAX_SCHEDULE_MEMO_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(text)) return undefined;
+  return text || null;
 }
 
 export function isReminderOffset(value: unknown): value is number | null {

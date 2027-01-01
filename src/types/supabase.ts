@@ -41,6 +41,7 @@ export type Database = {
     Tables: {
       schedule_events: {
         Row: {
+          all_day: boolean
           category: "personal" | "shared"
           ends_at: string | null
           id: string
@@ -50,10 +51,12 @@ export type Database = {
           starts_at: string
           time_zone: string
           location: string | null
+          memo: string | null
           reminder_minutes_before: number | null
           shared_with_partner: boolean
         }
         Insert: {
+          all_day?: boolean
           category?: "personal" | "shared"
           ends_at?: string | null
           id?: string
@@ -63,16 +66,19 @@ export type Database = {
           starts_at: string
           time_zone: string
           location?: string | null
+          memo?: string | null
           reminder_minutes_before?: number | null
           shared_with_partner?: boolean
         }
         Update: {
+          all_day?: boolean
           category?: "personal" | "shared"
           ends_at?: string | null
           title?: string
           starts_at?: string
           time_zone?: string
           location?: string | null
+          memo?: string | null
           reminder_minutes_before?: number | null
           shared_with_partner?: boolean
         }

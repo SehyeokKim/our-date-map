@@ -2,7 +2,8 @@ import type { Tables } from "@/types/supabase";
 
 export type ScheduleEvent = Omit<Tables<"schedule_events">, "request_id" | "time_zone">;
 export type ScheduleCategory = ScheduleEvent["category"];
-export const SCHEDULE_EVENT_FIELDS = "id, owner_id, title, starts_at, ends_at, category, location, reminder_minutes_before, shared_with_partner";
+export const SCHEDULE_EVENT_FIELDS = "id, owner_id, title, starts_at, ends_at, all_day, memo, category, location, reminder_minutes_before, shared_with_partner";
+export const MAX_SCHEDULE_MEMO_LENGTH = 4000;
 export const SCHEDULE_ZONE = "Asia/Seoul";
 export const DAY_MS = 86_400_000;
 export type ScheduleRange = { start: string; end: string };
@@ -35,6 +36,18 @@ export function isDateKey(value: unknown): value is string {
 
 export function addDays(value: string, days: number) {
   return new Date(Date.parse(`${value}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+// UTC midnight is the stored calendar date for a date-only event in every viewer's time zone.
+export function calendarDateStart(date: string) {
+  return `${date}T00:00:00.000Z`;
+}
+
+export function scheduleEventDays(event: Pick<ScheduleEvent, "all_day" | "starts_at" | "ends_at">, timeZone: string): ScheduleRange {
+  const zone = event.all_day ? "UTC" : timeZone;
+  const start = dateKey(new Date(event.starts_at), zone);
+  const end = event.ends_at ? dateKey(new Date(Date.parse(event.ends_at) - 1), zone) : start;
+  return { start, end };
 }
 
 export function monthGrid(month: string) {
